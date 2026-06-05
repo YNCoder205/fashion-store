@@ -8,11 +8,11 @@ app.use(cors());
 app.use(express.json());
 
 const db = mysql.createConnection({
-  host: process.env.DB_HOST,
+  host: process.env.DB_HOST || "localhost",
   port: process.env.DB_PORT || 3306,
-  user: process.env.DB_USER,
-  password: process.env.DB_PASSWORD,
-  database: process.env.DB_NAME,
+  user: process.env.DB_USER || "root",
+  password: process.env.DB_PASSWORD || "100725",
+  database: process.env.DB_NAME || "mydb",
 });
 
 db.connect((err) => {
@@ -41,22 +41,26 @@ app.post("/api/register", (req, res) => {
     return res.status(400).json({ error: "Thiếu username hoặc password" });
   }
 
-  db.query("SELECT * FROM user WHERE username = ?", [username], (err, results) => {
-    if (err) return res.status(500).json({ error: err.message });
+  db.query(
+    "SELECT * FROM users WHERE username = ?",
+    [username],
+    (err, results) => {
+      if (err) return res.status(500).json({ error: err.message });
 
-    if (results.length > 0) {
-      return res.status(409).json({ error: "Username đã tồn tại" });
-    }
-
-    db.query(
-      "INSERT INTO user (username, password, email, sdt, fullname, diachi) VALUES (?, ?, ?, ?, ?, ?)",
-      [username, password, email, sdt, fullname, diachi],
-      (err) => {
-        if (err) return res.status(500).json({ error: err.message });
-        res.json({ message: "Đăng ký thành công" });
+      if (results.length > 0) {
+        return res.status(409).json({ error: "Username đã tồn tại" });
       }
-    );
-  });
+
+      db.query(
+        "INSERT INTO users (username, password, email, phone, fullname, address) VALUES (?, ?, ?, ?, ?, ?)",
+        [username, password, email, sdt, fullname, diachi],
+        (err) => {
+          if (err) return res.status(500).json({ error: err.message });
+          res.json({ message: "Đăng ký thành công" });
+        }
+      );
+    }
+  );
 });
 
 app.post("/api/login", (req, res) => {
@@ -67,7 +71,7 @@ app.post("/api/login", (req, res) => {
   }
 
   db.query(
-    "SELECT id, username, email, sdt, fullname, diachi FROM user WHERE username = ? AND password = ?",
+    "SELECT id, username, email, phone, fullname, address, avatar FROM users WHERE username = ? AND password = ?",
     [username, password],
     (err, results) => {
       if (err) return res.status(500).json({ error: err.message });

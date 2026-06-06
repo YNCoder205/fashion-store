@@ -23,6 +23,8 @@ import "jspdf/dist/polyfills.es.js"; // polyfill cho môi trường hiện đạ
 // Giả định file này chứa mã base64 của font cho tiếng Việt
 import { notoSansBase64 } from "./fonts/notoBase64"; 
 
+const API_URL = "https://fashion-store-82u2.onrender.com";
+
 // --- KIỂU DỮ LIỆU (TYPESCRIPT) ---
 // Kiểu dữ liệu cho một sản phẩm
 type Product = {
@@ -171,36 +173,24 @@ export default function App() {
 
   // Hàm tải lịch sử đơn hàng
   const fetchPastOrders = useCallback(async (userId: number) => {
-    try {
-        // Giả định gọi API để lấy lịch sử đơn hàng của người dùng
-        const res = await axios.get(`http://localhost/myapi/api/orders.php?user_id=${userId}`);
-        // Giả định API trả về mảng Order objects trong res.data.orders
-        if (res.data.orders) {
-            setPastOrders(res.data.orders);
-        } else {
-            setPastOrders([]);
-        }
-    } catch (err) {
-        console.error("Lỗi khi tải đơn hàng:", err);
-        // Giả lập dữ liệu nếu API lỗi
-        setPastOrders([
-            // Dữ liệu giả lập
-            {
-                id: 1001,
-                user_id: userId,
-                order_date: new Date(Date.now() - 86400000 * 2).toISOString(), // 2 ngày trước
-                total_amount: 550000,
-                status: "Completed",
-            },
-            {
-                id: 1002,
-                user_id: userId,
-                order_date: new Date().toISOString(),
-                total_amount: 750000,
-                status: "Pending",
-            }
-        ]);
-    }
+    // Hiện backend Render mới có login/register/products.
+    // Lịch sử đơn hàng đang dùng dữ liệu demo để không còn phụ thuộc XAMPP/PHP localhost.
+    setPastOrders([
+      {
+        id: 1001,
+        user_id: userId,
+        order_date: new Date(Date.now() - 86400000 * 2).toISOString(),
+        total_amount: 550000,
+        status: "Completed",
+      },
+      {
+        id: 1002,
+        user_id: userId,
+        order_date: new Date().toISOString(),
+        total_amount: 750000,
+        status: "Pending",
+      },
+    ]);
   }, []);
 
   // Effect để tải đơn hàng khi người dùng đăng nhập
@@ -239,40 +229,29 @@ export default function App() {
               order_details: orderDetails,
           };
 
-          // GỌI API để tạo đơn hàng (http://localhost/myapi/api/create_order.php)
-          // Cần server PHP/DB để hoạt động
-          const res = await axios.post("http://localhost/myapi/api/create_order.php", orderPayload);
+          console.log("Order payload:", orderPayload);
 
-          if (res.data.success) {
-              alert(`Đặt hàng thành công! Mã đơn hàng: ${res.data.order_id}. Vui lòng kiểm tra mục Lịch sử Đơn hàng.`);
-              setCart([]); // Xóa giỏ hàng
-              setPage("account"); // Chuyển đến trang Tài khoản
-              fetchPastOrders(currentUser.id); // Tải lại danh sách đơn hàng mới
-          } else {
-              alert(res.data.message || "Lỗi khi tạo đơn hàng.");
-          }
+          // Backend Render hiện chưa có API tạo đơn hàng,
+          // nên thanh toán dùng chế độ demo để không phụ thuộc XAMPP/PHP localhost.
+          const newOrderId = Math.floor(Math.random() * 1000) + 2000;
+          alert(`Đặt hàng thành công! Mã đơn hàng: ${newOrderId}.`);
+
+          setCart([]);
+          setPage("account");
+          setPastOrders((prev) => [
+            ...prev,
+            {
+              id: newOrderId,
+              user_id: currentUser.id,
+              order_date: new Date().toISOString(),
+              total_amount: cartTotal,
+              status: "Pending",
+              details: orderDetails,
+            },
+          ]);
       } catch (err: any) {
           console.error("Lỗi Checkout:", err);
-          // GIẢ LẬP: Nếu API lỗi, vẫn thông báo thành công cho trải nghiệm demo
-          if (err.message.includes('Network Error') || err.message.includes('404')) {
-                const newOrderId = Math.floor(Math.random() * 1000) + 2000;
-                alert(`(DEMO) Đặt hàng thành công! Mã đơn hàng: ${newOrderId}. Do không kết nối được API, dữ liệu sẽ được thêm giả lập.`);
-                setCart([]);
-                setPage("account");
-                // Thêm đơn hàng giả lập vào lịch sử để hiển thị ngay
-                setPastOrders(prev => [
-                    ...prev, 
-                    {
-                        id: newOrderId,
-                        user_id: currentUser.id,
-                        order_date: new Date().toISOString(),
-                        total_amount: cartTotal,
-                        status: "Pending",
-                    }
-                ]);
-            } else {
-                alert(err.response?.data?.error || "Lỗi kết nối khi thanh toán. (Vui lòng kiểm tra server API)");
-            }
+          alert("Lỗi khi thanh toán.");
       }
   };
 
@@ -291,19 +270,14 @@ export default function App() {
       return;
     }
     try {
-      const formData = new FormData();
-      formData.append("username", username);
-      formData.append("password", password);
-      formData.append("email", email);
-      formData.append("phone", phone);
-      formData.append("fullname", fullname);
-      formData.append("address", address);
-      if (avatarFile) {
-        formData.append("avatar", avatarFile);
-      }
-
-      const res = await axios.post("http://localhost/myapi/api/register.php", formData, {
-        headers: { "Content-Type": "multipart/form-data" },
+      const res = await axios.post(`${API_URL}/api/register`, {
+        username,
+        password,
+        email,
+        sdt: phone,
+        fullname,
+        diachi: address,
+        avatar: avatarFile ? avatarPreview : "",
       });
       alert(res.data.message);
       setTab("login");
@@ -325,7 +299,7 @@ export default function App() {
   const handleLogin = async () => {
     if (loginCrushing) return;
     try {
-      const res = await axios.post("http://localhost/myapi/api/login.php", {
+      const res = await axios.post(`${API_URL}/api/login`, {
         username,
         password,
       });

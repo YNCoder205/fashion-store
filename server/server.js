@@ -85,6 +85,57 @@ app.post("/api/login", async (req, res) => {
   }
 });
 
+app.get("/api/init-db", async (req, res) => {
+  try {
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS products (
+        id SERIAL PRIMARY KEY,
+        name VARCHAR(255) NOT NULL,
+        price DECIMAL(10,0) NOT NULL,
+        image VARCHAR(255),
+        category VARCHAR(100) NOT NULL,
+        gender VARCHAR(20) DEFAULT 'unisex'
+      );
+
+      CREATE TABLE IF NOT EXISTS users (
+        id SERIAL PRIMARY KEY,
+        fullname VARCHAR(100) NOT NULL,
+        email VARCHAR(100) UNIQUE NOT NULL,
+        phone VARCHAR(20),
+        address VARCHAR(255),
+        username VARCHAR(50) UNIQUE NOT NULL,
+        password VARCHAR(255) NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        avatar VARCHAR(255)
+      );
+
+      INSERT INTO users (id, fullname, email, phone, address, username, password, avatar)
+      VALUES
+      (8, 'Nguyễn Y', 'ynguyen1@gmail.com', '0123456', 'Đà Nẵng', 'y1', '1', 'uploads/1766125413_cau-song-han-1024x661.jpeg'),
+      (9, 'nguyenA', 'Anguyen1@gmail.com', '0456789', 'Đà Nẵng', 'A1', '1', 'uploads/1766129789_lui.jpg')
+      ON CONFLICT (id) DO NOTHING;
+
+      INSERT INTO products (id, name, price, image, category, gender)
+      VALUES
+      (1, 'Áo thun basic', 150000, 'aothun1.jpg', 'Áo thun', 'nam'),
+      (2, 'Áo sơ mi trắng', 250000, 'aosomi.jpg', 'Áo sơ mi', 'nữ'),
+      (3, 'Áo khoác jean', 350000, 'aokhoatjean.jpg', 'Áo khoác', 'nam'),
+      (4, 'Váy ngắn xinh', 300000, 'vayngan.jpg', 'Váy ngắn', 'nữ'),
+      (5, 'Váy dài maxi', 400000, 'vaydaimaxi.jpg', 'Váy dài', 'nữ'),
+      (6, 'Quần jeans slim fit', 350000, 'quanslp1.jpg', 'Quần jeans', 'nam'),
+      (7, 'Quần short nam', 200000, 'quanshort1.jpg', 'Quần short', 'nam'),
+      (8, 'Giày chạy bộ', 500000, 'giaychaybo.jpg', 'Phụ kiện thể thao', 'nam')
+      ON CONFLICT (id) DO NOTHING;
+
+      SELECT setval('products_id_seq', (SELECT MAX(id) FROM products));
+      SELECT setval('users_id_seq', (SELECT MAX(id) FROM users));
+    `);
+
+    res.json({ message: "Database initialized successfully" });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
 const PORT = process.env.PORT || 3001;
 
 app.listen(PORT, () => {

@@ -1,3 +1,4 @@
+require('dotenv').config(); 
 const express = require("express");
 const cors = require("cors");
 const { Pool } = require("pg");
@@ -7,11 +8,12 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
+// Cấu hình Pool nhận diện SSL linh hoạt hơn cho server Singapore Render
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
-  ssl: {
-    rejectUnauthorized: false,
-  },
+  ssl: process.env.DATABASE_URL && (process.env.DATABASE_URL.includes("localhost") || process.env.DATABASE_URL.includes("127.0.0.1"))
+    ? false
+    : { rejectUnauthorized: false },
 });
 
 app.get("/", (req, res) => {
@@ -85,6 +87,7 @@ app.post("/api/login", async (req, res) => {
   }
 });
 
+// Route Init DB dự phòng chạy trên môi trường Cloud (Vercel/Render)
 app.get("/api/init-db", async (req, res) => {
   try {
     await pool.query(`
@@ -111,7 +114,7 @@ app.get("/api/init-db", async (req, res) => {
 
       INSERT INTO users (id, fullname, email, phone, address, username, password, avatar)
       VALUES
-      (8, 'Nguyễn Y', 'ynguyen1@gmail.com', '0123456', 'Đà Nẵng', 'y1', '1', 'uploads/1766125413_cau-song-han-1024x661.jpeg'),
+      (8, 'Nguyễn Ý', 'ynguyen1@gmail.com', '0123456', 'Đà Nẵng', 'y1', '1', 'uploads/1766125413_cau-song-han-1024x661.jpeg'),
       (9, 'nguyenA', 'Anguyen1@gmail.com', '0456789', 'Đà Nẵng', 'A1', '1', 'uploads/1766129789_lui.jpg')
       ON CONFLICT (id) DO NOTHING;
 
@@ -127,17 +130,16 @@ app.get("/api/init-db", async (req, res) => {
       (8, 'Giày chạy bộ', 500000, 'giaychaybo.jpg', 'Phụ kiện thể thao', 'nam')
       ON CONFLICT (id) DO NOTHING;
 
-      SELECT setval('products_id_seq', (SELECT MAX(id) FROM products));
-      SELECT setval('users_id_seq', (SELECT MAX(id) FROM users));
+      SELECT setval('products_id_seq', COALESCE((SELECT MAX(id) FROM products), 1));
+      SELECT setval('users_id_seq', COALESCE((SELECT MAX(id) FROM users), 1));
     `);
-
     res.json({ message: "Database initialized successfully" });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
-const PORT = process.env.PORT || 3001;
 
+const PORT = process.env.PORT || 3001;
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
 });
